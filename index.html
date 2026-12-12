@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>My Cloud Drive - Cloud Storage</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;font-family:'Segoe UI',sans-serif}
+body{background:#f0fff4;color:#111}
+header{background:#00a651;color:#fff;padding:18px 5%;display:flex;justify-content:space-between;align-items:center}
+header b{font-size:22px}
+.container{max-width:1000px;margin:auto;padding:20px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:15px}
+.card{background:#fff;padding:20px;border-radius:16px;box-shadow:0 4px 15px rgba(0,0,0,.06)}
+.card h2{color:#00a651;font-size:28px}
+.card p{color:#666;font-size:13px;margin-top:4px}
+.upload-box{background:#fff;margin-top:20px;padding:20px;border-radius:16px;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+button{background:#00a651;color:#fff;border:0;padding:11px 20px;border-radius:10px;cursor:pointer;font-weight:600}
+button:hover{background:#008a43}
+.search{margin-top:20px}
+.search input{width:100%;padding:12px;border:1px solid #ddd;border-radius:10px;outline:none}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:15px;margin-top:15px}
+.file-card{background:#fff;border-radius:14px;overflow:hidden;box-shadow:0 4px 15px rgba(0,0,0,.06)}
+.file-card img{width:100%;height:130px;object-fit:cover;background:#e8f5ee}
+.file-info{padding:12px}
+.file-info b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.file-info small{color:#888}
+.actions{display:flex;gap:8px;margin-top:10px}
+.actions button{flex:1;padding:8px;font-size:13px}
+.delete-btn{background:#ff3b30}
+@media(max-width:600px){.stats{grid-template-columns:1fr} header{flex-direction:column;text-align:center;gap:5px}}
+</style>
+</head>
+<body>
+<header><b>💾 MY CLOUD DRIVE</b><span>Cloud Storage Application</span></header>
+
+<div class="container">
+  <div class="stats">
+    <div class="card"><h2 id="totalCount">0</h2><p>Total Files</p></div>
+    <div class="card"><h2 id="totalUsed">0 KB</h2><p>Storage Used</p></div>
+    <div class="card"><h2>5 GB</h2><p>Total Capacity</p></div>
+  </div>
+
+  <div class="upload-box">
+    <input type="file" id="fileInput" multiple>
+    <button onclick="uploadFile()">Upload to Cloud</button>
+  </div>
+
+  <div class="search">
+    <input type="text" id="searchInput" placeholder="Search files..." oninput="displayFiles()">
+  </div>
+
+  <div class="grid" id="fileGrid"></div>
+</div>
+
+<script>
+let database = JSON.parse(localStorage.getItem('mycloud_storage') || '[]');
+
+function saveData(){
+  localStorage.setItem('mycloud_storage', JSON.stringify(database));
+  displayFiles();
+}
+
+function uploadFile(){
+  const files = document.getElementById('fileInput').files;
+  if(files.length === 0){
+    alert('Please select a file first!');
+    return;
+  }
+  [...files].forEach(file => {
+    const reader = new FileReader();
+    reader.onload = function(e){
+      database.unshift({
+        id: Date.now() + Math.random(),
+        name: file.name,
+        size: (file.size / 1024).toFixed(1),
+        type: file.type,
+        data: e.target.result,
+        date: new Date().toLocaleDateString()
+      });
+      saveData();
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+function displayFiles(){
+  const query = document.getElementById('searchInput').value.toLowerCase();
+  const filtered = database.filter(item => item.name.toLowerCase().includes(query));
+  document.getElementById('totalCount').innerText = database.length;
+  document.getElementById('totalUsed').innerText = database.reduce((total, item) => total + parseFloat(item.size), 0).toFixed(1) + ' KB';
+  document.getElementById('fileGrid').innerHTML = filtered.length ? filtered.map(item => `
+    <div class="file-card">
+      ${item.type.includes('image') ? `<img src="${item.data}">` : `<div style="height:130px;display:grid;place-items:center;font-size:45px">📄</div>`}
+      <div class="file-info">
+        <b>${item.name}</b>
+        <small>${item.size} KB • ${item.date}</small>
+        <div class="actions">
+          <button onclick="downloadFile(${item.id})">Download</button>
+          <button class="delete-btn" onclick="deleteFile(${item.id})">Delete</button>
+        </div>
+      </div>
+    </div>
+  `).join('') : '<p style="grid-column:1/-1;text-align:center;color:#888;padding:30px">No files yet. Upload your first file to the cloud.</p>';
+}
+
+function downloadFile(id){
+  const file = database.find(item => item.id === id);
+  const link = document.createElement('a');
+  link.href = file.data;
+  link.download = file.name;
+  link.click();
+}
+
+function deleteFile(id){
+  if(confirm('Are you sure you want to delete this file?')){
+    database = database.filter(item => item.id !== id);
+    saveData();
+  }
+}
+
+displayFiles();
+</script>
+</body>
+</html>
